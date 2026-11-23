@@ -1,58 +1,68 @@
 {
   "moduleId": "autoexec",
   "name": "autoexec_execrtool_audit",
-  "label": "execrtool执行审计",
-  "description": "execrtool执行审计 可用于自动化相关的状态跟踪、关联查询等报表查询场景。",
+  "label": "工具直执行目标审计",
+  "description": "每条流水对应一次受理调用中的一个执行目标，记录 Runner 领取的载荷及执行结果。",
   "fields": [
     {
       "name": "id",
       "type": "bigint",
-      "description": "流水id，作为当前表记录的主键或唯一定位字段。"
-    },
-    {
-      "name": "script_version_id",
-      "type": "bigint",
-      "description": "脚本激活版本id。"
+      "description": "目标审计 ID，Runner 使用此编号领取流水。"
     },
     {
       "name": "runner_id",
       "type": "bigint",
-      "description": "执行器映射id，已建立普通索引，适合用于过滤、关联或排序查询。"
-    },
-    {
-      "name": "exec_user",
-      "type": "varchar(64)",
-      "description": "执行人，已建立普通索引，适合用于过滤、关联或排序查询。"
+      "description": "受理时选定的 Runner 映射 ID。"
     },
     {
       "name": "param_json",
       "type": "longtext",
-      "description": "入参json。"
+      "description": "Runner 领取的完整执行载荷。"
     },
     {
       "name": "return_json",
       "type": "longtext",
-      "description": "runner返回json。"
+      "description": "Runner 的原始响应。"
     },
     {
       "name": "status",
       "type": "varchar(20)",
-      "description": "状态: pending/running/success/failed，已建立普通索引，适合用于过滤、关联或排序查询。"
+      "description": "目标执行状态，可取 pending、running、success 或 failed。"
     },
     {
       "name": "error_message",
       "type": "text",
-      "description": "错误摘要。"
+      "description": "本目标执行失败时记录的错误摘要。"
     },
     {
       "name": "start_time",
-      "type": "datetime(3)",
-      "description": "开始时间，已建立普通索引，适合用于过滤、关联或排序查询。"
+      "type": "timestamp(3)",
+      "description": "目标审计创建时间。"
     },
     {
       "name": "end_time",
-      "type": "datetime(3)",
-      "description": "结束时间。"
+      "type": "timestamp(3)",
+      "description": "目标执行结束时间。"
+    },
+    {
+      "name": "invoke_id",
+      "type": "bigint",
+      "description": "所属调用 ID，关联 autoexec_execrtool_invoke.id。"
+    },
+    {
+      "name": "resource_id",
+      "type": "bigint",
+      "description": "受理时解析到的资产 ID；纯 Runner 执行时为空。"
+    },
+    {
+      "name": "ip",
+      "type": "varchar(50)",
+      "description": "目标资产 IP 快照；纯 Runner 执行时为空。"
+    },
+    {
+      "name": "port",
+      "type": "int",
+      "description": "目标资产的定位端口；连接协议端口保存在执行载荷中。"
     }
   ],
   "indexes": [
@@ -65,16 +75,6 @@
         "id"
       ],
       "description": "主键索引，覆盖 id 字段，适合用于唯一定位记录和主表关联查询。"
-    },
-    {
-      "name": "idx_exec_user",
-      "type": "BTREE",
-      "unique": false,
-      "primary": false,
-      "columns": [
-        "exec_user"
-      ],
-      "description": "普通索引，覆盖 exec_user 字段，适合用于过滤、关联或排序查询。"
     },
     {
       "name": "idx_runner_id",
@@ -105,6 +105,27 @@
         "status"
       ],
       "description": "普通索引，覆盖 status 字段，适合用于过滤、关联或排序查询。"
+    },
+    {
+      "name": "idx_invoke_id",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "invoke_id",
+        "id"
+      ],
+      "description": "普通索引，覆盖 invoke_id、id 字段，适合用于过滤、关联或排序查询。"
+    },
+    {
+      "name": "idx_resource_id",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "resource_id"
+      ],
+      "description": "普通索引，覆盖 resource_id 字段，适合用于过滤、关联或排序查询。"
     }
   ]
 }

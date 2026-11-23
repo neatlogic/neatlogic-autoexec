@@ -1,0 +1,122 @@
+{
+  "moduleId": "autoexec",
+  "name": "autoexec_execrtool_invoke",
+  "label": "工具直执行调用",
+  "description": "每条记录对应一次通过全部目标校验的调用，可按业务来源查询执行状态并关联目标审计。",
+  "fields": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "description": "已受理调用的唯一 ID。"
+    },
+    {
+      "name": "source",
+      "type": "varchar(50)",
+      "description": "由服务端入口确定的业务来源。"
+    },
+    {
+      "name": "source_id",
+      "type": "bigint",
+      "description": "来源业务对象 ID；工单手动执行取工单 ID。"
+    },
+    {
+      "name": "source_scope_id",
+      "type": "bigint",
+      "description": "来源内的提交范围 ID；工单手动执行取步骤 ID。"
+    },
+    {
+      "name": "request_id",
+      "type": "varchar(64)",
+      "description": "发起人在指定来源和提交范围内的幂等标识。"
+    },
+    {
+      "name": "exec_user",
+      "type": "varchar(64)",
+      "description": "发起调用并在 Runner 领取时接受权限复核的用户 UUID。"
+    },
+    {
+      "name": "operation_type",
+      "type": "varchar(20)",
+      "description": "执行对象类型，取 script 或 tool。"
+    },
+    {
+      "name": "operation_id",
+      "type": "bigint",
+      "description": "执行的脚本或工具库工具 ID。"
+    },
+    {
+      "name": "operation_name",
+      "type": "varchar(255)",
+      "description": "受理时的执行对象名称快照。"
+    },
+    {
+      "name": "script_version_id",
+      "type": "bigint",
+      "description": "本次调用使用的脚本版本 ID；工具库工具为空。"
+    },
+    {
+      "name": "status",
+      "type": "varchar(20)",
+      "description": "调用状态，可取 pending、running、success、partial 或 failed。"
+    },
+    {
+      "name": "start_time",
+      "type": "timestamp(3)",
+      "description": "调用受理时间。"
+    },
+    {
+      "name": "end_time",
+      "type": "timestamp(3)",
+      "description": "全部目标执行结束后的完成时间。"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "PRIMARY",
+      "type": "BTREE",
+      "unique": true,
+      "primary": true,
+      "columns": [
+        "id"
+      ],
+      "description": "主键索引，覆盖 id 字段，适合用于唯一定位记录和主表关联查询。"
+    },
+    {
+      "name": "uk_source_request",
+      "type": "BTREE",
+      "unique": true,
+      "primary": false,
+      "columns": [
+        "source",
+        "source_id",
+        "source_scope_id",
+        "exec_user",
+        "request_id"
+      ],
+      "description": "唯一索引，覆盖 source、source_id、source_scope_id、exec_user、request_id 字段，适合用于精确检索、唯一性判断和去重查询。"
+    },
+    {
+      "name": "idx_source_history",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "source",
+        "source_id",
+        "id"
+      ],
+      "description": "普通索引，覆盖 source、source_id、id 字段，适合用于过滤、关联或排序查询。"
+    },
+    {
+      "name": "idx_invoke_operation",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "operation_type",
+        "operation_id"
+      ],
+      "description": "普通索引，覆盖 operation_type、operation_id 字段，适合用于过滤、关联或排序查询。"
+    }
+  ]
+}

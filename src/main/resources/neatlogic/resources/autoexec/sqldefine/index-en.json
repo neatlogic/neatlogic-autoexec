@@ -43,8 +43,8 @@
     },
     {
       "name": "autoexec_execrtool_audit",
-      "label": "Execrtool Audit Enforcement",
-      "description": "Execrtool performs audits to facilitate automated state tracking, query association, and report generation for scenarios involving automated tasks."
+      "label": "Direct Tool Execution Target Audit",
+      "description": "Each audit record represents one execution target in an accepted invocation and records the payload claimed by the Runner and the execution result."
     },
     {
       "name": "autoexec_global_param",
@@ -275,6 +275,11 @@
       "name": "autoexec_type_authority",
       "label": "Automation Classification Permission Table",
       "description": "The automated classification permission table is designed for use in association queries related to automation."
+    },
+    {
+      "name": "autoexec_execrtool_invoke",
+      "label": "Direct Tool Invocation",
+      "description": "Each record represents an invocation accepted after validation of all targets. Use the business source to query invocation status and join its target audit records."
     }
   ]
 }

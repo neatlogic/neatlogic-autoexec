@@ -1,58 +1,68 @@
 {
   "moduleId": "autoexec",
   "name": "autoexec_execrtool_audit",
-  "label": "Execrtool Audit Enforcement",
-  "description": "Execrtool performs audits to facilitate automated state tracking, query association, and report generation for scenarios involving automated tasks.",
+  "label": "Direct Tool Execution Target Audit",
+  "description": "Each audit record represents one execution target in an accepted invocation and records the payload claimed by the Runner and the execution result.",
   "fields": [
     {
       "name": "id",
       "type": "bigint",
-      "description": "Work order ID, used as the primary key or unique identifier for records in this table."
-    },
-    {
-      "name": "script_version_id",
-      "type": "bigint",
-      "description": "Script activation version ID."
+      "description": "Target audit ID used by the Runner to claim the execution."
     },
     {
       "name": "runner_id",
       "type": "bigint",
-      "description": "Executor mapping ID. A standard index is defined on this field, making it suitable for filtering, join, and sort queries."
-    },
-    {
-      "name": "exec_user",
-      "type": "varchar(64)",
-      "description": "The executor is the person or system responsible for executing tasks. A standard index is defined on this field, making it suitable for filtering, join, and sort queries."
+      "description": "Runner mapping ID selected when the invocation was accepted."
     },
     {
       "name": "param_json",
       "type": "longtext",
-      "description": "Input JSON."
+      "description": "Complete execution payload claimed by the Runner."
     },
     {
       "name": "return_json",
       "type": "longtext",
-      "description": "The runner returns JSON."
+      "description": "Raw Runner response."
     },
     {
       "name": "status",
       "type": "varchar(20)",
-      "description": "Status: pending/running/success/failed. A standard index is defined on this field, making it suitable for filtering, join, and sort queries."
+      "description": "Target execution status: pending, running, success, or failed."
     },
     {
       "name": "error_message",
       "type": "text",
-      "description": "Error summary."
+      "description": "Error summary recorded when execution fails for this target."
     },
     {
       "name": "start_time",
-      "type": "datetime(3)",
-      "description": "Start time. A standard index is defined on this field, making it suitable for filtering, join, and sort queries."
+      "type": "timestamp(3)",
+      "description": "Time the target audit record was created."
     },
     {
       "name": "end_time",
-      "type": "datetime(3)",
-      "description": "End time."
+      "type": "timestamp(3)",
+      "description": "Time execution ended for this target."
+    },
+    {
+      "name": "invoke_id",
+      "type": "bigint",
+      "description": "Parent invocation ID referencing autoexec_execrtool_invoke.id."
+    },
+    {
+      "name": "resource_id",
+      "type": "bigint",
+      "description": "Asset ID resolved at acceptance. Empty for Runner-only execution."
+    },
+    {
+      "name": "ip",
+      "type": "varchar(50)",
+      "description": "Snapshot of the target asset IP address. Empty for Runner-only execution."
+    },
+    {
+      "name": "port",
+      "type": "int",
+      "description": "Port used to identify the target asset. The connection protocol port is stored in the execution payload."
     }
   ],
   "indexes": [
@@ -64,17 +74,7 @@
       "columns": [
         "id"
       ],
-      "description": "Primary key index covering the ID field, suitable for uniquely identifying records and queries that join the primary table."
-    },
-    {
-      "name": "idx_exec_user",
-      "type": "BTREE",
-      "unique": false,
-      "primary": false,
-      "columns": [
-        "exec_user"
-      ],
-      "description": "Standard index covering the exec_user field, suitable for filtering, join, and sort queries."
+      "description": "Primary key index covering the id field, suitable for uniquely identifying records and queries that join the primary table."
     },
     {
       "name": "idx_runner_id",
@@ -105,6 +105,27 @@
         "status"
       ],
       "description": "Standard index covering the status field, suitable for filtering, join, and sort queries."
+    },
+    {
+      "name": "idx_invoke_id",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "invoke_id",
+        "id"
+      ],
+      "description": "Standard index covering the invoke_id, id fields, suitable for filtering, join, and sort queries."
+    },
+    {
+      "name": "idx_resource_id",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "resource_id"
+      ],
+      "description": "Standard index covering the resource_id field, suitable for filtering, join, and sort queries."
     }
   ]
 }

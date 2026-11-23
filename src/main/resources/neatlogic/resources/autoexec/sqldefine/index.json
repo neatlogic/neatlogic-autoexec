@@ -43,8 +43,8 @@
     },
     {
       "name": "autoexec_execrtool_audit",
-      "label": "execrtool执行审计",
-      "description": "execrtool执行审计 可用于自动化相关的状态跟踪、关联查询等报表查询场景。"
+      "label": "工具直执行目标审计",
+      "description": "每条流水对应一次受理调用中的一个执行目标，记录 Runner 领取的载荷及执行结果。"
     },
     {
       "name": "autoexec_global_param",
@@ -275,6 +275,11 @@
       "name": "autoexec_type_authority",
       "label": "自动化分类权限表",
       "description": "自动化分类权限表 可用于自动化相关的关联查询等报表查询场景。"
+    },
+    {
+      "name": "autoexec_execrtool_invoke",
+      "label": "工具直执行调用",
+      "description": "每条记录对应一次通过全部目标校验的调用，可按业务来源查询执行状态并关联目标审计。"
     }
   ]
 }

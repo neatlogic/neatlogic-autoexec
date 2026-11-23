@@ -1,0 +1,122 @@
+{
+  "moduleId": "autoexec",
+  "name": "autoexec_execrtool_invoke",
+  "label": "Direct Tool Invocation",
+  "description": "Each record represents an invocation accepted after validation of all targets. Use the business source to query invocation status and join its target audit records.",
+  "fields": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "description": "Unique ID of the accepted invocation."
+    },
+    {
+      "name": "source",
+      "type": "varchar(50)",
+      "description": "Business source assigned by the server entry point."
+    },
+    {
+      "name": "source_id",
+      "type": "bigint",
+      "description": "Source business object ID. Manual execution from a ticket uses the ticket ID."
+    },
+    {
+      "name": "source_scope_id",
+      "type": "bigint",
+      "description": "Submission scope ID within the source. Manual execution from a ticket uses the step ID."
+    },
+    {
+      "name": "request_id",
+      "type": "varchar(64)",
+      "description": "Idempotency key for the initiator within the specified source and submission scope."
+    },
+    {
+      "name": "exec_user",
+      "type": "varchar(64)",
+      "description": "UUID of the initiating user whose permissions are checked again when the Runner claims the execution."
+    },
+    {
+      "name": "operation_type",
+      "type": "varchar(20)",
+      "description": "Operation type: script or tool."
+    },
+    {
+      "name": "operation_id",
+      "type": "bigint",
+      "description": "ID of the script or tool library entry being executed."
+    },
+    {
+      "name": "operation_name",
+      "type": "varchar(255)",
+      "description": "Snapshot of the operation name at acceptance."
+    },
+    {
+      "name": "script_version_id",
+      "type": "bigint",
+      "description": "ID of the script version used for this invocation. Empty for tool library entries."
+    },
+    {
+      "name": "status",
+      "type": "varchar(20)",
+      "description": "Invocation status: pending, running, success, partial, or failed."
+    },
+    {
+      "name": "start_time",
+      "type": "timestamp(3)",
+      "description": "Time the invocation was accepted."
+    },
+    {
+      "name": "end_time",
+      "type": "timestamp(3)",
+      "description": "Completion time after execution has ended for every target."
+    }
+  ],
+  "indexes": [
+    {
+      "name": "PRIMARY",
+      "type": "BTREE",
+      "unique": true,
+      "primary": true,
+      "columns": [
+        "id"
+      ],
+      "description": "Primary key index covering the id field, suitable for uniquely identifying records and queries that join the primary table."
+    },
+    {
+      "name": "uk_source_request",
+      "type": "BTREE",
+      "unique": true,
+      "primary": false,
+      "columns": [
+        "source",
+        "source_id",
+        "source_scope_id",
+        "exec_user",
+        "request_id"
+      ],
+      "description": "Unique index covering the source, source_id, source_scope_id, exec_user, request_id fields, suitable for exact-match retrieval, uniqueness checks, and duplicate detection."
+    },
+    {
+      "name": "idx_source_history",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "source",
+        "source_id",
+        "id"
+      ],
+      "description": "Standard index covering the source, source_id, id fields, suitable for filtering, join, and sort queries."
+    },
+    {
+      "name": "idx_invoke_operation",
+      "type": "BTREE",
+      "unique": false,
+      "primary": false,
+      "columns": [
+        "operation_type",
+        "operation_id"
+      ],
+      "description": "Standard index covering the operation_type, operation_id fields, suitable for filtering, join, and sort queries."
+    }
+  ]
+}
