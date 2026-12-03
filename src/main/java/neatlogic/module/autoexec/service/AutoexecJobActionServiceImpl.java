@@ -579,18 +579,19 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
 
     @Override
     public void validateCreateJob(AutoexecJobVo jobParam) throws Exception {
-        validateAndCreateJobFromCombop(jobParam);
         UserVo user = SystemUser.SYSTEM.getUserVo();
         AuthenticationInfoVo authenticationInfo = SystemUser.SYSTEM.getAuthenticationInfoVo();
         if (!Objects.equals(jobParam.getExecUser(), SystemUser.SYSTEM.getUserUuid())) {
-            user = userMapper.getUserByUuid(jobParam.getExecUser());
+            user = userMapper.getActiveUserByUserUuid(jobParam.getExecUser());
             if (user == null) {
                 throw new UserNotFoundException(jobParam.getExecUser());
             }
             authenticationInfo = authenticationInfoService.getAuthenticationInfo(user.getUuid());
+            user.setAuthorization("GZIP_" + LoginAuthHandlerBase.buildJwt(user).getCc());
         }
         // 后台任务使用当前租户默认时区初始化。
         UserContext.init(user, authenticationInfo);
+        validateAndCreateJobFromCombop(jobParam);
         jobParam.setAction(JobAction.FIRE.getValue());
         IAutoexecJobActionHandler fireAction = AutoexecJobActionHandlerFactory.getAction(JobAction.FIRE.getValue());
         fireAction.doService(jobParam);
