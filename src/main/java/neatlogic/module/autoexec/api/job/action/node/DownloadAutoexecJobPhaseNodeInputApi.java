@@ -53,6 +53,7 @@ public class DownloadAutoexecJobPhaseNodeInputApi extends PrivateBinaryStreamApi
     @Input({
             @Param(name = "jobPhaseId", type = ApiParamType.LONG, isRequired = true, desc = "term.autoexec.jobphaseid"),
             @Param(name = "resourceId", type = ApiParamType.LONG, desc = "term.cmdb.resourceid"),
+            @Param(name = "nodeId", type = ApiParamType.LONG, desc = "term.autoexec.jobphasenodeid"),
             @Param(name = "sqlName", type = ApiParamType.STRING, desc = "term.autoexec.jobsqlname")
     })
     @Output({

@@ -42,11 +42,6 @@
       "description": "自动化自定义模板 可用于自动化相关的启用状态筛选、时间维度统计等报表查询场景。"
     },
     {
-      "name": "autoexec_execrtool_audit",
-      "label": "工具直执行目标审计",
-      "description": "每条流水对应一次受理调用中的一个执行目标，记录 Runner 领取的载荷及执行结果。"
-    },
-    {
       "name": "autoexec_global_param",
       "label": "发布全局参数表",
       "description": "发布全局参数表 可用于自动化相关的时间维度统计等报表查询场景。"

@@ -42,11 +42,6 @@
       "description": "The automation of custom templates is designed to facilitate automated queries for enabling state filtering and time dimension statistics in reports."
     },
     {
-      "name": "autoexec_execrtool_audit",
-      "label": "Direct Tool Execution Target Audit",
-      "description": "Each audit record represents one execution target in an accepted invocation and records the payload claimed by the Runner and the execution result."
-    },
-    {
       "name": "autoexec_global_param",
       "label": "Release Global Parameter Table",
       "description": "Release the global parameter table for use in automated time dimension statistical queries and other reporting scenarios."
