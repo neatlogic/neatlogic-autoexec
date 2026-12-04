@@ -18,12 +18,12 @@ import com.alibaba.fastjson.JSONObject;
 import neatlogic.framework.autoexec.constvalue.CombopOperationType;
 import neatlogic.framework.autoexec.constvalue.JobAction;
 import neatlogic.framework.autoexec.constvalue.ParamType;
-import neatlogic.framework.autoexec.dto.AutoexecOperationBaseVo;
 import neatlogic.framework.autoexec.dto.AutoexecOperationVo;
 import neatlogic.framework.autoexec.dto.AutoexecParamVo;
 import neatlogic.framework.autoexec.dto.job.AutoexecJobPhaseNodeVo;
 import neatlogic.framework.autoexec.dto.job.AutoexecJobPhaseOperationVo;
 import neatlogic.framework.autoexec.dto.job.AutoexecJobVo;
+import neatlogic.framework.autoexec.dto.script.AutoexecScriptVersionVo;
 import neatlogic.framework.autoexec.job.action.core.AutoexecJobActionHandlerBase;
 import neatlogic.framework.autoexec.util.AutoexecUtil;
 import neatlogic.module.autoexec.service.AutoexecJobService;
@@ -39,12 +39,18 @@ import javax.annotation.Resource;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
+ * 查询阶段节点实际使用的输入参数，并按作业记录的脚本版本补充参数定义。
+ *
  * @author lvzk
  * @since 2022/11/23 12:18
  **/
@@ -68,11 +74,9 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
         return true;
     }
 
+    /** 从 Runner 获取阶段输入记录并组装控制台响应。 */
     @Override
     public JSONObject doMyService(AutoexecJobVo jobVo) {
-        JSONObject result = new JSONObject();
-        JSONArray operationInputParamList = new JSONArray();
-        result.put("operationInputParamArray", operationInputParamList);
         AutoexecJobPhaseNodeVo nodeVo = jobVo.getCurrentNode();
         JSONObject paramJson = jobVo.getActionParam();
         paramJson.put("phase", nodeVo.getJobPhaseName());
@@ -82,29 +86,40 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
         paramJson.put("port", nodeVo.getPort());
         String url = nodeVo.getRunnerUrl() + "/api/rest/job/phase/node/input/param/get";
         JSONObject paramsJson = JSONObject.parseObject(AutoexecUtil.requestRunner(url, paramJson));
+        return new JSONObject().fluentPut("operationInputParamArray", buildOperationInputParams(operationVoList, paramsJson));
+    }
 
-        //批量查找入参
-        List<AutoexecOperationVo> operationVos = new ArrayList<>();
-        List<AutoexecOperationVo> argumentsOperationVos = new ArrayList<>();
-        List<AutoexecJobPhaseOperationVo> scriptList = new ArrayList<>();
-        List<Long> toolIdList = new ArrayList<>();
-        for (AutoexecJobPhaseOperationVo jobPhaseOperationVo : operationVoList) {
-            if (Objects.equals(CombopOperationType.SCRIPT.getValue(), jobPhaseOperationVo.getType())) {
-                scriptList.add(jobPhaseOperationVo);
+    /** 批量加载参数定义，再使用每个作业操作的 Runner 记录填充实际值。 */
+    JSONArray buildOperationInputParams(List<AutoexecJobPhaseOperationVo> operationVoList, JSONObject paramsJson) {
+        Set<Long> scriptVersionIds = new LinkedHashSet<>();
+        Set<Long> toolIds = new LinkedHashSet<>();
+        for (AutoexecJobPhaseOperationVo operation : operationVoList) {
+            if (Objects.equals(CombopOperationType.SCRIPT.getValue(), operation.getType())) {
+                if (operation.getVersionId() != null) {
+                    scriptVersionIds.add(operation.getVersionId());
+                }
             } else {
-                toolIdList.add(jobPhaseOperationVo.getOperationId());
+                toolIds.add(operation.getOperationId());
             }
         }
-        if (CollectionUtils.isNotEmpty(scriptList)) {
-            operationVos.addAll(autoexecScriptMapper.getAutoexecOperationInputParamList(scriptList));
-            argumentsOperationVos.addAll(autoexecScriptMapper.getArgumentListByScriptIdList(scriptList.stream().map(AutoexecJobPhaseOperationVo::getOperationId).collect(Collectors.toList())));
+        Map<Long, AutoexecScriptVersionVo> scriptParamVersions = Collections.emptyMap();
+        Map<Long, AutoexecParamVo> scriptArguments = Collections.emptyMap();
+        if (!scriptVersionIds.isEmpty()) {
+            // 同一脚本在同一阶段可能使用多个版本，定义按版本 ID 匹配。
+            List<Long> versionIds = new ArrayList<>(scriptVersionIds);
+            scriptParamVersions = autoexecScriptMapper.getVersionIncludeParamByVersionIdList(versionIds).stream()
+                    .collect(Collectors.toMap(AutoexecScriptVersionVo::getId, Function.identity()));
+            scriptArguments = autoexecScriptMapper.getVersionIncludeArgumentByVersionIdList(versionIds).stream()
+                    .filter(version -> version.getArgument() != null)
+                    .collect(Collectors.toMap(AutoexecScriptVersionVo::getId, AutoexecScriptVersionVo::getArgument));
         }
-        if (CollectionUtils.isNotEmpty(toolIdList)) {
-            operationVos.addAll(autoexecToolMapper.getAutoexecOperationListByIdList(toolIdList));
-            argumentsOperationVos.addAll(autoexecToolMapper.getAutoexecOperationListByIdList(toolIdList));
+        Map<Long, AutoexecOperationVo> tools = Collections.emptyMap();
+        if (!toolIds.isEmpty()) {
+            tools = autoexecToolMapper.getAutoexecOperationListByIdList(new ArrayList<>(toolIds)).stream()
+                    .collect(Collectors.toMap(AutoexecOperationVo::getId, Function.identity()));
         }
-        Map<Long, AutoexecOperationVo> operationVoMap = operationVos.stream().collect(Collectors.toMap(AutoexecOperationBaseVo::getId, o -> o));
-        Map<Long, AutoexecOperationVo> argumentsOperationVoMap = argumentsOperationVos.stream().collect(Collectors.toMap(AutoexecOperationBaseVo::getId, o -> o));
+
+        JSONArray operationInputParamList = new JSONArray();
         for (AutoexecJobPhaseOperationVo operationVo : operationVoList) {
             JSONObject paramOperation = paramsJson.getJSONObject(operationVo.getName() + "_" + operationVo.getId());
             JSONObject inputParams = null;
@@ -113,6 +128,21 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
                 inputParams = paramOperation.getJSONObject("options");
                 arguments = paramOperation.getJSONArray("arguments");
             }
+            boolean script = Objects.equals(CombopOperationType.SCRIPT.getValue(), operationVo.getType());
+            AutoexecScriptVersionVo version = script ? scriptParamVersions.get(operationVo.getVersionId()) : null;
+            AutoexecOperationVo tool = script ? null : tools.get(operationVo.getOperationId());
+            List<? extends AutoexecParamVo> inputParamList = Collections.emptyList();
+            AutoexecParamVo argumentParam = null;
+            if (script) {
+                if (version != null) {
+                    inputParamList = version.getInputParamList();
+                }
+                argumentParam = scriptArguments.get(operationVo.getVersionId());
+            } else if (tool != null) {
+                inputParamList = tool.getInputParamList();
+                argumentParam = tool.getArgument();
+            }
+
             JSONArray paramList = new JSONArray();
             JSONObject operationParam = new JSONObject();
             JSONObject argument = null;
@@ -120,8 +150,7 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
             operationParam.put("letter", operationVo.getLetter());
             operationParam.put("paramList", paramList);
             //arguments
-            if (argumentsOperationVoMap.containsKey(operationVo.getOperationId())) {
-                AutoexecParamVo argumentParam = argumentsOperationVoMap.get(operationVo.getOperationId()).getArgument();
+            if (argumentParam != null || tool != null) {
                 argument = new JSONObject();
                 if (argumentParam != null) {
                     argument.put("name", argumentParam.getName());
@@ -134,32 +163,29 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
                 operationParam.put("argument", argument);
             }
             //input
-            if (operationVoMap.containsKey(operationVo.getOperationId())) {
-                List<AutoexecParamVo> inputParamList = operationVoMap.get(operationVo.getOperationId()).getInputParamList();
-                if (CollectionUtils.isNotEmpty(inputParamList)) {
-                    for (AutoexecParamVo paramVo : inputParamList) {
-                        JSONObject param = new JSONObject();
-                        param.put("name", paramVo.getName());
-                        param.put("key", paramVo.getKey());
-                        if (MapUtils.isNotEmpty(inputParams)) {
-                            if (Objects.equals(paramVo.getType(), ParamType.FILE.getValue())) {
-                                Object value = inputParams.get(paramVo.getKey());
-                                if (value != null) {
-                                    String valueStr = value.toString().replace("file/", StringUtils.EMPTY);
-                                    try {
-                                        param.put("value", JSON.parseArray(URLDecoder.decode(valueStr, StandardCharsets.UTF_8.toString())));
-                                    } catch (Exception ignored) {
-                                        param.put("value", value);
-                                    }
+            if (CollectionUtils.isNotEmpty(inputParamList)) {
+                for (AutoexecParamVo paramVo : inputParamList) {
+                    JSONObject param = new JSONObject();
+                    param.put("name", paramVo.getName());
+                    param.put("key", paramVo.getKey());
+                    if (MapUtils.isNotEmpty(inputParams)) {
+                        if (Objects.equals(paramVo.getType(), ParamType.FILE.getValue())) {
+                            Object value = inputParams.get(paramVo.getKey());
+                            if (value != null) {
+                                String valueStr = value.toString().replace("file/", StringUtils.EMPTY);
+                                try {
+                                    param.put("value", JSON.parseArray(URLDecoder.decode(valueStr, StandardCharsets.UTF_8.toString())));
+                                } catch (Exception ignored) {
+                                    param.put("value", value);
                                 }
-                            } else {
-                                param.put("value", inputParams.get(paramVo.getKey()));
                             }
+                        } else {
+                            param.put("value", inputParams.get(paramVo.getKey()));
                         }
-                        param.put("description", paramVo.getDescription());
-                        param.put("type", paramVo.getType());
-                        paramList.add(param);
                     }
+                    param.put("description", paramVo.getDescription());
+                    param.put("type", paramVo.getType());
+                    paramList.add(param);
                 }
             }
 
@@ -167,6 +193,6 @@ public class AutoexecJobNodeOperationInputParamGetHandler extends AutoexecJobAct
                 operationInputParamList.add(operationParam);
             }
         }
-        return result;
+        return operationInputParamList;
     }
 }

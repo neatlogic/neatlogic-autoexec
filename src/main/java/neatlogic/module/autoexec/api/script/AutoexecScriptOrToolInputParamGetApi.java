@@ -26,12 +26,15 @@ import neatlogic.framework.autoexec.dto.script.AutoexecScriptVersionVo;
 import neatlogic.framework.autoexec.dto.script.AutoexecScriptVo;
 import neatlogic.framework.autoexec.exception.AutoexecScriptHasNoActiveVersionException;
 import neatlogic.framework.autoexec.exception.AutoexecScriptNotFoundException;
+import neatlogic.framework.autoexec.exception.AutoexecScriptVersionNotFoundException;
 import neatlogic.framework.autoexec.exception.AutoexecToolNotFoundException;
 import neatlogic.framework.common.constvalue.ApiParamType;
+import neatlogic.framework.exception.type.ParamIrregularException;
 import neatlogic.framework.exception.type.ParamNotExistsException;
 import neatlogic.framework.restful.annotation.*;
 import neatlogic.framework.restful.constvalue.OperationTypeEnum;
 import neatlogic.framework.restful.core.privateapi.PrivateApiComponentBase;
+import neatlogic.framework.util.$;
 import neatlogic.module.autoexec.service.AutoexecService;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
@@ -42,6 +45,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/** 查询工具输入参数，脚本支持指定版本或查询激活版本。 */
 @Service
 @AuthAction(action = AUTOEXEC_BASE.class)
 @OperationType(type = OperationTypeEnum.SEARCH)
@@ -71,9 +75,11 @@ public class AutoexecScriptOrToolInputParamGetApi extends PrivateApiComponentBas
         return null;
     }
 
+    /** 查询所选脚本版本或普通工具的输入参数，并补充参数配置。 */
     @Input({
-            @Param(name = "operationId", type = ApiParamType.LONG, isRequired = true, desc = "term.autoexec.operationid"),
+            @Param(name = "operationId", type = ApiParamType.LONG, isRequired = true, desc = "term.autoexec.operationid", help = "nmaa.autoexecscriptortoolinputparamgetapi.input.param.help.operationid"),
             @Param(name = "operationType", type = ApiParamType.ENUM, rule = "script,tool", isRequired = true, desc = "term.autoexec.operationtype"),
+            @Param(name = "versionId", type = ApiParamType.LONG, desc = "term.autoexec.scriptversionid", help = "nmaa.autoexecscriptortoolinputparamgetapi.input.param.help.versionid"),
     })
     @Output({
             @Param(name = "name", type = ApiParamType.STRING, desc = "common.name"),
@@ -99,9 +105,23 @@ public class AutoexecScriptOrToolInputParamGetApi extends PrivateApiComponentBas
                 throw new AutoexecScriptNotFoundException(operationId);
             }
             name = script.getName();
-            AutoexecScriptVersionVo version = autoexecScriptMapper.getActiveVersionByScriptId(operationId);
-            if (version == null) {
-                throw new AutoexecScriptHasNoActiveVersionException(name);
+            Long versionId = jsonObj.getLong("versionId");
+            AutoexecScriptVersionVo version;
+            if (versionId != null) {
+                version = autoexecScriptMapper.getVersionByVersionId(versionId);
+                if (version == null) {
+                    throw new AutoexecScriptVersionNotFoundException(versionId);
+                }
+                // 版本 ID 只决定指定脚本的版本，避免两项定位参数指向不同脚本。
+                if (!Objects.equals(operationId, version.getScriptId())) {
+                    throw new ParamIrregularException("versionId", $.t("nmaa.autoexecscriptortoolinputparamgetapi.error.versionmismatch", versionId, version.getScriptId(), operationId));
+                }
+            } else {
+                // 列表测试和 execrtool 只传脚本 ID 时，继续读取激活版本。
+                version = autoexecScriptMapper.getActiveVersionByScriptId(operationId);
+                if (version == null) {
+                    throw new AutoexecScriptHasNoActiveVersionException(name);
+                }
             }
             List<AutoexecScriptVersionParamVo> paramList = autoexecScriptMapper.getParamListByVersionId(version.getId());
             if (CollectionUtils.isNotEmpty(paramList)) {

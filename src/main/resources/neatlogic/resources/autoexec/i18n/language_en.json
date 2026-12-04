@@ -615,7 +615,18 @@
       "getname": "Import Custom Tool from Standard JSON File"
     },
     "autoexecscriptortoolinputparamgetapi": {
+      "error": {
+        "versionmismatch": "Version ID {0} belongs to custom tool ID {1}. The request specified custom tool ID {2}."
+      },
       "getname": "Get Custom Tool or Tool Input Parameter",
+      "input": {
+        "param": {
+          "help": {
+            "operationid": "Provide the tool ID for a tool or the custom tool ID for a custom tool. If versionId is omitted for a custom tool, the query uses its active version.",
+            "versionid": "Applies only to custom tools. When provided, the query uses the specified version, including draft and historical versions. The version must belong to the custom tool identified by operationId."
+          }
+        }
+      },
       "output": {
         "param": {
           "desc": {

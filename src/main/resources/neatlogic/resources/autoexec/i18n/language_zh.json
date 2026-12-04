@@ -615,7 +615,18 @@
       "getname": "导入脚本(通过固定格式JSON文件)"
     },
     "autoexecscriptortoolinputparamgetapi": {
+      "error": {
+        "versionmismatch": "版本 ID {0} 属于自定义工具 ID {1}，请求指定的自定义工具 ID 为 {2}。"
+      },
       "getname": "获取工具或自定义工具输入参数",
+      "input": {
+        "param": {
+          "help": {
+            "operationid": "查询工具时传工具 ID，查询自定义工具时传自定义工具 ID。查询自定义工具时省略 versionId，将读取该自定义工具的激活版本。",
+            "versionid": "仅查询自定义工具时适用。传入后读取该自定义工具的指定版本，包括草稿和历史版本。指定版本必须属于 operationId 对应的自定义工具。"
+          }
+        }
+      },
       "output": {
         "param": {
           "desc": {
