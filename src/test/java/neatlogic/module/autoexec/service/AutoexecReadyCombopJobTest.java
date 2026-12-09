@@ -1,12 +1,16 @@
 package neatlogic.module.autoexec.service;
 
+import com.alibaba.fastjson.JSON;
 import neatlogic.framework.asynchronization.threadlocal.UserContext;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecJobMapper;
+import neatlogic.framework.autoexec.dto.combop.AutoexecCombopExecuteConfigVo;
+import neatlogic.framework.autoexec.dto.combop.AutoexecCombopExecuteNodeConfigVo;
 import neatlogic.framework.autoexec.dto.combop.AutoexecCombopVersionConfigVo;
 import neatlogic.framework.autoexec.dto.combop.AutoexecCombopVersionVo;
 import neatlogic.framework.autoexec.dto.job.AutoexecJobContentVo;
 import neatlogic.framework.autoexec.dto.job.AutoexecJobVo;
 import neatlogic.framework.autoexec.dto.node.AutoexecNodeVo;
+import neatlogic.framework.autoexec.exception.job.AutoexecJobTargetInvalidException;
 import neatlogic.framework.exception.type.ParamIrregularException;
 import neatlogic.framework.util.SpringContextUtil;
 import org.junit.After;
@@ -40,6 +44,10 @@ public class AutoexecReadyCombopJobTest {
         protected void validateAndCreateJobFromCombop(
             AutoexecJobVo job, boolean snapshotRunnerSettings) {
           Assert.assertTrue(snapshotRunnerSettings);
+          if (job.getApplicationAuthorizedTargetIds() != null) {
+            Assert.assertEquals(Collections.singleton(2L), job.getApplicationAuthorizedTargetIds());
+            Assert.assertFalse(JSON.toJSONString(job).contains("applicationAuthorizedTargetIds"));
+          }
           calls.add("create");
           job.setId(10L);
         }
@@ -66,6 +74,7 @@ public class AutoexecReadyCombopJobTest {
               Assert.assertEquals("getExecutableActiveVersion", m.getName());
               AutoexecCombopVersionVo version = new AutoexecCombopVersionVo();
               version.setId(2L);
+              version.setConfig(new AutoexecCombopVersionConfigVo());
               return version;
             }));
     UserContext user = UserContext.init((UserContext) null);
@@ -95,6 +104,29 @@ public class AutoexecReadyCombopJobTest {
     Assert.assertEquals(Long.valueOf(10), service.createReadyCombopJob(job));
     job.setCombopVersionId(3L);
     rejected(() -> service.createReadyCombopJob(job));
+    Assert.assertEquals(Collections.singletonList("create"), calls);
+  }
+
+  /** 只有业务调用确认的节点进入作业，申请授权的字段不会从作业请求反序列化。 */
+  @Test
+  public void applicationTargetAuthorizationIsLimitedToCreation() {
+    AutoexecJobVo job = JSON.parseObject("{\"applicationAuthorizedTargetIds\":[999]}", AutoexecJobVo.class);
+    Assert.assertNull(job.getApplicationAuthorizedTargetIds());
+    job.setOperationId(1L);
+    job.setInvokeId(2L);
+    job.setCombopVersionId(2L);
+    job.setSource("combop");
+    job.setOperationType("combop");
+    job.setTriggerType("manual");
+    AutoexecNodeVo node = new AutoexecNodeVo("192.0.2.2");
+    node.setId(2L);
+    AutoexecCombopExecuteNodeConfigVo nodes = new AutoexecCombopExecuteNodeConfigVo();
+    nodes.setSelectNodeList(Collections.singletonList(node));
+    AutoexecCombopExecuteConfigVo execute = new AutoexecCombopExecuteConfigVo();
+    execute.setExecuteNodeConfig(nodes);
+    job.setExecuteConfig(execute);
+    Assert.assertEquals(Long.valueOf(10L), service.createReadyCombopJob(job, Collections.singletonList(node)));
+    Assert.assertNull(job.getApplicationAuthorizedTargetIds());
     Assert.assertEquals(Collections.singletonList("create"), calls);
   }
 
@@ -207,6 +239,39 @@ public class AutoexecReadyCombopJobTest {
     job.setStatus("ready");
     inject(service, "autoexecJobMapper", proxy(AutoexecJobMapper.class, (p, m, a) -> job));
     rejected(() -> service.startReadyTagentCombopJob(10L));
+  }
+
+  /** 应用授权清单必须匹配持久化的目标，匹配后仍核对工具条件及连接路由。 */
+  @Test
+  public void startsApplicationJobOnlyForConfirmedSnapshotTargets() throws Exception {
+    AutoexecJobVo job = new AutoexecJobVo();
+    job.setId(10L);
+    job.setOperationId(1L);
+    job.setInvokeId(2L);
+    job.setSource("combop");
+    job.setExecUser("operator-1");
+    job.setStatus("ready");
+    job.setConfigHash("config");
+    AutoexecJobContentVo content = new AutoexecJobContentVo("config",
+        "{\"executeConfig\":{\"executeNodeConfig\":{\"selectNodeList\":[{\"id\":2,\"ip\":\"192.0.2.2\"}]}}}");
+    inject(service, "autoexecJobMapper", proxy(AutoexecJobMapper.class, (p, m, a) -> {
+      if ("getJobContent".equals(m.getName())) {
+        return content;
+      }
+      return job;
+    }));
+    inject(service, "autoexecJobService", proxy(AutoexecJobService.class, (p, m, a) -> {
+      calls.add(m.getName());
+      return null;
+    }));
+    AutoexecNodeVo target = new AutoexecNodeVo("192.0.2.3");
+    target.setId(2L);
+    Assert.assertThrows(AutoexecJobTargetInvalidException.class,
+        () -> service.startReadyTagentCombopJob(10L, Collections.singletonList(target)));
+    Assert.assertTrue(calls.isEmpty());
+    target.setIp("192.0.2.2");
+    service.startReadyTagentCombopJob(10L, Collections.singletonList(target));
+    Assert.assertEquals(Arrays.asList("checkApplicationTargets", "validateTagentRoutes", "fire"), calls);
   }
 
   /** 断言约束失败，不接受 NPE 等意外异常作为通过。 */

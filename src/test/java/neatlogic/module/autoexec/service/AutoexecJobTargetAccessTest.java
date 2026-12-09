@@ -96,6 +96,24 @@ public class AutoexecJobTargetAccessTest {
     service.checkSelectedTargets(19L, preCondition, Collections.singletonList(node));
     Assert.assertEquals(resource.getName(), node.getName());
     Assert.assertEquals(resource.getPort(), node.getPort());
+    Assert.assertFalse(search.getIsHasAuth());
+  }
+
+  /** 应用授权只作用于传入的资源编号，同时保留资产模型和前置条件。 */
+  @Test
+  public void applicationTargetsUseConfirmedIdsAndKeepResourceConditions() {
+    ResourceSearchVo condition = new ResourceSearchVo();
+    condition.setIsHasAuth(false);
+    condition.setTypeIdList(Collections.singletonList(8L));
+    search.setPreCondition(condition);
+    AutoexecNodeVo node = new AutoexecNodeVo(resource);
+    List<ResourceVo> targets = service.checkApplicationTargets(19L, preCondition, Collections.singletonList(node));
+    Assert.assertEquals(Collections.singletonList(12L), search.getIdList());
+    Assert.assertEquals(Collections.singletonList(8L), search.getTypeIdList());
+    Assert.assertEquals(Collections.singletonList(8L), condition.getTypeIdList());
+    Assert.assertTrue(search.getIsHasAuth());
+    Assert.assertTrue(condition.getIsHasAuth());
+    Assert.assertEquals(Collections.singletonList(resource), targets);
   }
 
   /** 混合当前节点与资源选择时，沿用原生输入节点的 IP 和空端口语义。 */

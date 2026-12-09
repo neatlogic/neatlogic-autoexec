@@ -2328,6 +2328,21 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
         if (nodes.isEmpty()) {
             return;
         }
+        checkTargetResources(combopId, preCondition, nodes, false);
+    }
+
+    /** 应用权限由调用模块校验，此处只在指定资产编号内核对地址和工具约束。 */
+    @Override
+    public List<ResourceVo> checkApplicationTargets(Long combopId, JSONObject preCondition, List<AutoexecNodeVo> nodes) {
+        if (nodes.isEmpty()) {
+            throw new ParamIrregularException("job target");
+        }
+        return checkTargetResources(combopId, preCondition, nodes, true);
+    }
+
+    /** 普通作业使用资源授权，应用作业使用调用方确认的清单，两者均按资产编号和地址校验。 */
+    private List<ResourceVo> checkTargetResources(Long combopId, JSONObject preCondition, List<AutoexecNodeVo> nodes,
+                                                   boolean authorizedByApplication) {
         Set<Long> ids = new LinkedHashSet<>();
         for (AutoexecNodeVo node : nodes) {
             if (node.getId() == null || StringUtils.isBlank(node.getIp())) {
@@ -2337,6 +2352,16 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
         }
 
         ResourceSearchVo search = targetSearch(combopId, preCondition, nodes.get(0));
+        if (authorizedByApplication) {
+            if (CollectionUtils.isEmpty(search.getTypeIdList())) {
+                throw targetError("autoexec.target.unavailableTarget", nodes.get(0));
+            }
+            // 保留资产模型和前置条件，只替换权限来源。每批查询仍限定在已授权的目标编号内。
+            search.setIsHasAuth(true);
+            if (search.getPreCondition() != null) {
+                search.getPreCondition().setIsHasAuth(true);
+            }
+        }
         IResourceCenterResourceCrossoverService resources = CrossoverServiceFactory.getApi(IResourceCenterResourceCrossoverService.class);
         Map<Long, ResourceVo> allowed = new HashMap<>();
         List<Long> idList = new ArrayList<>(ids);
@@ -2353,6 +2378,7 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
             }
         }
 
+        List<ResourceVo> resourcesInOrder = new ArrayList<>();
         for (AutoexecNodeVo node : nodes) {
             ResourceVo resource = allowed.get(node.getId());
             if (resource == null) {
@@ -2367,7 +2393,9 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
             node.setTypeId(resource.getTypeId());
             node.setTypeName(resource.getTypeName());
             node.setTypeLabel(resource.getTypeLabel());
+            resourcesInOrder.add(resource);
         }
+        return resourcesInOrder;
     }
 
     /** 按输入地址在组合工具执行范围内解析唯一资源。 */

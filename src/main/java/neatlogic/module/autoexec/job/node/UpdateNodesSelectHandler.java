@@ -21,14 +21,17 @@ import neatlogic.framework.cmdb.dto.resourcecenter.ResourceSearchVo;
 import neatlogic.framework.cmdb.dto.resourcecenter.ResourceVo;
 import neatlogic.framework.common.util.PageUtil;
 import neatlogic.framework.crossover.CrossoverServiceFactory;
+import neatlogic.framework.exception.type.ParamIrregularException;
 import neatlogic.module.autoexec.service.AutoexecJobService;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.util.List;
+import java.util.Set;
 
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 
 @Service
 public class UpdateNodesSelectHandler implements IUpdateNodes {
@@ -54,6 +57,18 @@ public class UpdateNodesSelectHandler implements IUpdateNodes {
      */
     private boolean updateNodeResourceBySelect(AutoexecJobVo jobVo, AutoexecCombopExecuteConfigVo executeConfigVo, String userName, Long protocolId) {
         List<AutoexecNodeVo> nodeVoList = executeConfigVo.getExecuteNodeConfig().getSelectNodeList();
+        Set<Long> applicationTargets = jobVo.getApplicationAuthorizedTargetIds();
+        if (applicationTargets != null) {
+            // 初始化阶段只允许使用本次应用授权的全局目标，不得用其他节点覆盖。
+            Set<Long> selectedIds = nodeVoList.stream().map(AutoexecNodeVo::getId).collect(toSet());
+            if (!applicationTargets.equals(selectedIds) || nodeVoList.size() != selectedIds.size()) {
+                throw new ParamIrregularException("job target");
+            }
+            List<ResourceVo> resources = autoexecJobService.checkApplicationTargets(jobVo.getOperationId(),
+                    executeConfigVo.getPreCondition(), nodeVoList);
+            autoexecJobService.updateJobPhaseNode(jobVo, resources, userName, protocolId);
+            return true;
+        }
         boolean isHasNode = false;
         if (CollectionUtils.isNotEmpty(nodeVoList)) {
             ResourceSearchVo searchVo = autoexecJobService.getResourceSearchVoWithCmdbGroupType(jobVo, null, executeConfigVo.getPreCondition());

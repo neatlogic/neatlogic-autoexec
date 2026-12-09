@@ -687,6 +687,13 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Long createReadyCombopJob(AutoexecJobVo job) {
+        return createReadyCombopJob(job, null);
+    }
+
+    /** 仅在创建期间传递已确认的应用目标，作业快照不保存权限替代标记。 */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long createReadyCombopJob(AutoexecJobVo job, List<AutoexecNodeVo> applicationTargets) {
         AutoexecCombopVersionVo version = autoexecCombopService.getExecutableActiveVersion(job.getOperationId());
         if (!Objects.equals(version.getId(), job.getCombopVersionId()) || !Objects.equals(version.getId(), job.getInvokeId())) {
             throw new ParamIrregularException("version changed");
@@ -695,7 +702,16 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
                 || !CombopOperationType.COMBOP.getValue().equals(job.getOperationType())) {
             throw new ParamIrregularException("manual combop job");
         }
-        validateAndCreateJobFromCombop(job, true);
+        if (applicationTargets != null) {
+            checkInheritedTargets(version.getConfig());
+            List<AutoexecNodeVo> selected = requireExplicitTargets(job.getExecuteConfig()).getSelectNodeList();
+            job.setApplicationAuthorizedTargetIds(requireMatchingApplicationTargets(selected, applicationTargets));
+        }
+        try {
+            validateAndCreateJobFromCombop(job, true);
+        } finally {
+            job.setApplicationAuthorizedTargetIds(null);
+        }
         return job.getId();
     }
 
@@ -703,6 +719,13 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
     @Override
     @Transactional
     public AutoexecJobVo startReadyTagentCombopJob(Long jobId) {
+        return startReadyTagentCombopJob(jobId, null);
+    }
+
+    /** 在同一行锁下核对持久化目标与刚通过应用授权的目标。 */
+    @Override
+    @Transactional
+    public AutoexecJobVo startReadyTagentCombopJob(Long jobId, List<AutoexecNodeVo> applicationTargets) {
         AutoexecJobVo job = autoexecJobMapper.getJobLockByJobId(jobId);
         if (job == null || !JobSource.COMBOP.getValue().equals(job.getSource())
                 || !Objects.equals(job.getExecUser(), UserContext.get().getUserUuid())) {
@@ -730,7 +753,7 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
             config.setRuntimeParamList(JSON.parseArray(params.getContent(), AutoexecParamVo.class));
         }
         try {
-            checkSnapshotTargets(job.getOperationId(), config);
+            checkSnapshotTargets(job.getOperationId(), config, applicationTargets);
         } catch (ParamIrregularException ex) {
             throw new AutoexecJobTargetInvalidException(ex.getMessage());
         }
@@ -746,8 +769,29 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
     }
 
     /** 从已持久化的快照核对显式目标；动态过滤与上游目标不能作为已确认的主机列表。 */
-    private void checkSnapshotTargets(Long operationId, AutoexecCombopVersionConfigVo config) {
+    private void checkSnapshotTargets(Long operationId, AutoexecCombopVersionConfigVo config, List<AutoexecNodeVo> applicationTargets) {
         if (config == null || config.getExecuteConfig() == null) {
+            throw new ParamIrregularException("execution config");
+        }
+        checkInheritedTargets(config);
+        AutoexecCombopExecuteNodeConfigVo nodes = requireExplicitTargets(config.getExecuteConfig());
+        List<AutoexecNodeVo> selected = nodes.getSelectNodeList();
+        List<AutoexecNodeVo> inputs = nodes.getInputNodeList();
+        if (applicationTargets != null) {
+            requireMatchingApplicationTargets(selected, applicationTargets);
+            autoexecJobService.checkApplicationTargets(operationId, config.getExecuteConfig().getPreCondition(), selected);
+            autoexecJobService.validateTagentRoutes(config, selected);
+        } else if (CollectionUtils.isNotEmpty(selected)) {
+            autoexecJobService.checkSelectedTargets(operationId, config.getExecuteConfig().getPreCondition(), selected);
+            autoexecJobService.validateTagentRoutes(config, selected);
+        } else {
+            autoexecJobService.validateTagentRoutes(config, inputs);
+        }
+    }
+
+    /** 约束分组和阶段沿用全局节点及路由，无法在后台另选目标。 */
+    private void checkInheritedTargets(AutoexecCombopVersionConfigVo config) {
+        if (config == null) {
             throw new ParamIrregularException("execution config");
         }
         if (CollectionUtils.isNotEmpty(config.getCombopGroupList())) {
@@ -765,25 +809,46 @@ public class AutoexecJobActionServiceImpl implements AutoexecJobActionService, I
                 }
             }
         }
-        AutoexecCombopExecuteNodeConfigVo nodes = config.getExecuteConfig().getExecuteNodeConfig();
+    }
+
+    /** 预先确认的快捷作业只能携带显式选定节点或输入地址。 */
+    private AutoexecCombopExecuteNodeConfigVo requireExplicitTargets(AutoexecCombopExecuteConfigVo config) {
+        if (config == null) {
+            throw new ParamIrregularException("execution config");
+        }
+        AutoexecCombopExecuteNodeConfigVo nodes = config.getExecuteNodeConfig();
         if (nodes == null || MapUtils.isNotEmpty(nodes.getFilter()) || MapUtils.isNotEmpty(nodes.getOtherFilter())
                 || CollectionUtils.isNotEmpty(nodes.getParamList()) || CollectionUtils.isNotEmpty(nodes.getPreOutputList())) {
             throw new ParamIrregularException("job target");
         }
         List<AutoexecNodeVo> selected = nodes.getSelectNodeList();
         List<AutoexecNodeVo> inputs = nodes.getInputNodeList();
-        if (CollectionUtils.isNotEmpty(selected)) {
-            if (CollectionUtils.isNotEmpty(inputs)) {
-                throw new ParamIrregularException("job target");
-            }
-            autoexecJobService.checkSelectedTargets(operationId, config.getExecuteConfig().getPreCondition(), selected);
-            autoexecJobService.validateTagentRoutes(config, selected);
-        } else {
-            if (CollectionUtils.isEmpty(inputs)) {
-                throw new ParamIrregularException("job target");
-            }
-            autoexecJobService.validateTagentRoutes(config, inputs);
+        if (CollectionUtils.isEmpty(selected) == CollectionUtils.isEmpty(inputs)) {
+            throw new ParamIrregularException("job target");
         }
+        return nodes;
+    }
+
+    /** 应用授权清单必须与显式节点逐个匹配资源编号、地址和端口。 */
+    private Set<Long> requireMatchingApplicationTargets(List<AutoexecNodeVo> selected, List<AutoexecNodeVo> applicationTargets) {
+        if (CollectionUtils.isEmpty(selected) || selected.size() != applicationTargets.size()) {
+            throw new ParamIrregularException("job target");
+        }
+        Map<Long, AutoexecNodeVo> allowed = new HashMap<>();
+        for (AutoexecNodeVo node : applicationTargets) {
+            if (node.getId() == null || allowed.put(node.getId(), node) != null) {
+                throw new ParamIrregularException("job target");
+            }
+        }
+        Set<Long> ids = new HashSet<>(allowed.keySet());
+        for (AutoexecNodeVo node : selected) {
+            AutoexecNodeVo authorized = allowed.remove(node.getId());
+            if (authorized == null || !Objects.equals(node.getIp(), authorized.getIp())
+                    || !Objects.equals(node.getPort(), authorized.getPort())) {
+                throw new ParamIrregularException("job target");
+            }
+        }
+        return ids;
     }
 
     /** 全局目标复核只适用于继承全局节点、路由和协议的阶段与分组。 */
