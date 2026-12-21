@@ -46,6 +46,7 @@ import neatlogic.framework.dao.mapper.UserMapper;
 import neatlogic.framework.dto.AuthenticationInfoVo;
 import neatlogic.framework.dto.UserVo;
 import neatlogic.framework.exception.user.UserNotFoundException;
+import neatlogic.framework.filter.core.LoginAuthHandlerBase;
 import neatlogic.framework.service.AuthenticationInfoService;
 import neatlogic.module.autoexec.dao.mapper.AutoexecCombopVersionMapper;
 import neatlogic.module.autoexec.dto.job.AutoexecCombopJobBuildResultVo;
@@ -82,7 +83,7 @@ public class AutoexecCombopJobCreateServiceImpl implements AutoexecCombopJobCrea
     private AuthenticationInfoService authenticationInfoService;
 
     @Override
-    public String initExecUserContext(String execUserUuid) {
+    public String initExecUserContext(String execUserUuid) throws Exception {
         if (StringUtils.isBlank(execUserUuid)) {
             execUserUuid = UserContext.get().getUserUuid();
         }
@@ -104,6 +105,7 @@ public class AutoexecCombopJobCreateServiceImpl implements AutoexecCombopJobCrea
         }
         // 切换执行身份时保留当前上下文的时区。
         UserContext.init(execUser, authenticationInfoVo, UserContext.get().getTimezone());
+        UserContext.get().setToken("GZIP_" + LoginAuthHandlerBase.buildJwt(execUser).getCc());
         return execUserUuid;
     }
 

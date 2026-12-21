@@ -23,7 +23,7 @@ public interface AutoexecCombopJobCreateService {
      * @param execUserUuid 指定的用户UUID，为空时使用当前用户
      * @return 最终作业发起用户UUID
      */
-    String initExecUserContext(String execUserUuid);
+    String initExecUserContext(String execUserUuid) throws Exception;
 
     /**
      * 按公共创建接口的既有规则，根据组合工具活动版本构建作业。
