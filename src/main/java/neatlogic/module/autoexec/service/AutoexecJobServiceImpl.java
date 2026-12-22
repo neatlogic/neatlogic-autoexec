@@ -15,6 +15,7 @@ package neatlogic.module.autoexec.service;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.parser.Feature;
 import neatlogic.framework.asynchronization.thread.NeatLogicThread;
 import neatlogic.framework.asynchronization.threadlocal.TenantContext;
 import neatlogic.framework.asynchronization.threadlocal.UserContext;
@@ -56,7 +57,6 @@ import neatlogic.framework.cmdb.dto.resourcecenter.ResourceSearchVo;
 import neatlogic.framework.cmdb.dto.resourcecenter.ResourceVo;
 import neatlogic.framework.cmdb.exception.resourcecenter.ResourceCenterAccountProtocolNotFoundException;
 import neatlogic.framework.common.config.Config;
-import neatlogic.framework.common.constvalue.RunnerStatus;
 import neatlogic.framework.common.constvalue.systemuser.SystemUser;
 import neatlogic.framework.config.ConfigManager;
 import neatlogic.framework.crossover.CrossoverServiceFactory;
@@ -76,6 +76,7 @@ import neatlogic.framework.util.HttpRequestUtil;
 import neatlogic.framework.util.SnowflakeUtil;
 import neatlogic.framework.util.TimeUtil;
 import neatlogic.module.autoexec.dao.mapper.AutoexecCombopVersionMapper;
+import neatlogic.module.autoexec.exception.RunnerHealthNoResponseException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -93,6 +94,7 @@ import static java.util.stream.Collectors.*;
 import static neatlogic.framework.common.util.CommonUtil.distinctByKey;
 
 /**
+ * 管理自动化作业执行及普通作业和直接执行共用的 Runner 健康检查。
  * @since 2021/4/12 18:44
  **/
 @Service
@@ -1699,13 +1701,9 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
         }
     }
 
-    /**
-     * 检查runner联通性
-     */
+    /** 逐个检查作业所需的 Runner，由调用方决定是否切换候选。 */
     @Override
     public void checkRunnerHealth(List<? extends RunnerMapVo> runnerVos) {
-
-        String url;
         for (RunnerMapVo runner : runnerVos) {
             if (runner.getRunnerMapId() == null) {
                 throw new RunnerMapNotMatchRunnerException(runner.getRunnerMapId());
@@ -1713,14 +1711,40 @@ public class AutoexecJobServiceImpl implements AutoexecJobService, IAutoexecJobC
             if (StringUtils.isBlank(runner.getUrl())) {
                 throw new AutoexecJobRunnerNotFoundException(runner.getRunnerMapId());
             }
-            url = runner.getUrl() + "api/rest/health/check";
-            HttpRequestUtil requestUtil = HttpRequestUtil.post(url).setPayload(new JSONObject().toJSONString()).setAuthType(AuthenticateType.BUILDIN).setConnectTimeout(Config.RUNNER_CONNECT_TIMEOUT()).setReadTimeout(Config.RUNNER_READ_TIMEOUT()).sendRequest();
-            if (requestUtil.getResponseCode() != 200 || StringUtils.isNotBlank(requestUtil.getError())) {
-                Long statusLcd = System.currentTimeMillis();
-                runnerMapper.updateStatusById(runner.getId(), RunnerStatus.DISCONNECTED.getValue(), new Date(statusLcd));
-                throw new ApiRuntimeException(String.format("Request to %s failed, result: %s, ResponseCode: %s, ErrorMsg: %s", url, requestUtil.getResult(), requestUtil.getResponseCode(), requestUtil.getErrorMsg()));
-            }
+            String url = runner.getUrl() + "api/rest/health/check";
+            HttpRequestUtil request = HttpRequestUtil.post(url).setPayload("{}").setAuthType(AuthenticateType.BUILDIN)
+                    .setConnectTimeout(Config.RUNNER_CONNECT_TIMEOUT()).setReadTimeout(Config.RUNNER_READ_TIMEOUT()).sendRequest();
+            verifyRunnerHealth(runner, request);
         }
+    }
+
+    /** 只判断本次健康检查是否通过，不更改 Runner 的全局连接状态。 */
+    void verifyRunnerHealth(RunnerMapVo runner, HttpRequestUtil request) {
+        int code = request.getResponseCode();
+        if (code <= 0) {
+            throw new RunnerHealthNoResponseException(runner.getRunnerMapId());
+        }
+        String body = code == 200 ? request.getResult() : request.getErrorResponseBody();
+        JSONObject response = body != null && JSON.isValidObject(body)
+                ? JSON.parseObject(body, Feature.DisableSpecialKeyDetect) : null;
+        String status = response == null ? null : response.getString("Status");
+        if (code == 200 && StringUtils.isBlank(request.getError()) && "OK".equals(status)) return;
+
+        // Runner 认证过滤器和接口分发器均可能返回 521，依据协议状态区分，禁止直接展示诊断堆栈。
+        String reason;
+        if (code == 522 || code == 401 || code == 403) {
+            reason = $.t("autoexec.runnerhealth.auth");
+        } else if (code == 521 && "FAILED".equals(status)) {
+            reason = $.t("autoexec.runnerhealth.tenant");
+        } else if (code == 529 || code == 429) {
+            reason = $.t("autoexec.runnerhealth.limited");
+        } else if ("ERROR".equals(status)) {
+            reason = StringUtils.defaultIfBlank(AutoexecUtil.getRunnerUserMessage(response),
+                    $.t("autoexec.runnerhealth.processing", code));
+        } else {
+            reason = code == 200 ? $.t("autoexec.runnerrequest.invalidresponse") : $.t("autoexec.runnerrequest.rejected", code);
+        }
+        throw new RunnerHttpRequestException($.t("autoexec.runnerhealth.failed", String.valueOf(runner.getRunnerMapId()), reason));
     }
 
     /**

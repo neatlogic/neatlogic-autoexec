@@ -13,6 +13,14 @@
       "starttime": "开始时间",
       "targets": "目标明细"
     },
+    "runnerhealth": {
+      "auth": "认证或授权失败，请检查平台与 Runner 的认证配置",
+      "failed": "Runner（映射 ID {0}）健康检查失败，{1}",
+      "limited": "Runner 请求已被限流",
+      "noresponse": "Runner（映射 ID {0}）健康检查未收到有效的 HTTP 响应",
+      "processing": "Runner 处理健康检查时发生异常（HTTP {0,number,0}）",
+      "tenant": "租户不存在或已被禁用"
+    },
     "target": {
       "ambiguousInputAddress": "输入地址 {0} 匹配多个可执行资源，请显式选择目标资源",
       "invalidSelectedTarget": "所选节点 {0}（{1}）缺少资源标识或地址与资源记录不匹配，请重新选择",

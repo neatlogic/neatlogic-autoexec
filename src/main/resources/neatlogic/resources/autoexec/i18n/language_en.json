@@ -13,6 +13,14 @@
       "starttime": "Start Time",
       "targets": "Target Details"
     },
+    "runnerhealth": {
+      "auth": "Authentication or authorization failed. Check the authentication settings on the platform and Runner.",
+      "failed": "The health check for Runner mapping ID {0} failed. {1}",
+      "limited": "The Runner request was rate-limited.",
+      "noresponse": "The health check for Runner mapping ID {0} received no valid HTTP response.",
+      "processing": "Runner encountered an error while processing the health check (HTTP {0,number,0}).",
+      "tenant": "The tenant does not exist or is disabled."
+    },
     "target": {
       "ambiguousInputAddress": "Input IP {0} matches multiple eligible resources. Select the intended target explicitly.",
       "invalidSelectedTarget": "Selected target {0} ({1}) has a missing resource identity or an address that differs from the resource record. Select it again.",
