@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "修复",
+      "detail": [
+        {
+          "msg": "修复使用 Windows 换行符的 Shell 脚本执行时报语法错误的问题。向 Runner 下发 bash、sh、ksh 和 csh 脚本时，将 CRLF 转为 LF。"
+        }
+      ]
+    }
+  ]
+}

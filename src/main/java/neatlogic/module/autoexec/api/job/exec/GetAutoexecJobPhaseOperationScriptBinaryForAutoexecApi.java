@@ -16,6 +16,7 @@ import com.alibaba.fastjson.JSONObject;
 import neatlogic.framework.auth.core.AuthAction;
 import neatlogic.framework.autoexec.auth.AUTOEXEC_BASE;
 import neatlogic.framework.autoexec.constvalue.JobSource;
+import neatlogic.framework.autoexec.constvalue.ScriptParser;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecCatalogMapper;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecJobMapper;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecScriptMapper;
@@ -52,8 +53,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/** 向 Runner 下发指定版本的执行脚本或脚本包。 */
 @Service
-
 @AuthAction(action = AUTOEXEC_BASE.class)
 @OperationType(type = OperationTypeEnum.SEARCH)
 public class GetAutoexecJobPhaseOperationScriptBinaryForAutoexecApi extends PrivateBinaryStreamApiComponentBase {
@@ -88,6 +89,7 @@ public class GetAutoexecJobPhaseOperationScriptBinaryForAutoexecApi extends Priv
         return null;
     }
 
+    /** 解析作业或脚本引用，按请求返回文件流或 JSON 格式的脚本内容。 */
     @Input({
             @Param(name = "jobId", type = ApiParamType.LONG, desc = "term.autoexec.jobid"),
             @Param(name = "operationType", type = ApiParamType.STRING, desc = "term.autoexec.operationtype"),
@@ -210,7 +212,7 @@ public class GetAutoexecJobPhaseOperationScriptBinaryForAutoexecApi extends Priv
                         }
                         in = FileUtil.getData(fileVo.getPath());
                     } else {
-                        String script = autoexecCombopService.getScriptVersionContent(scriptVersionVo);
+                        String script = getExecutionScriptContent(scriptVersionVo);
                         in = IOUtils.toInputStream(script, StandardCharsets.UTF_8);
                     }
                     response.setContentType("application/octet-stream");
@@ -222,7 +224,7 @@ public class GetAutoexecJobPhaseOperationScriptBinaryForAutoexecApi extends Priv
                     os.close();
                     in.close();
                 } else {
-                    String script = autoexecCombopService.getScriptVersionContent(scriptVersionVo);
+                    String script = getExecutionScriptContent(scriptVersionVo);
                     result.put("script", script);
                     result.put("scriptCatalog", scriptCatalog);
                     result.put("scriptId", scriptVersionVo.getScriptId());
@@ -235,5 +237,16 @@ public class GetAutoexecJobPhaseOperationScriptBinaryForAutoexecApi extends Priv
             }
         }
         return result;
+    }
+
+    /** 仅在下发 Shell 文本时将 CRLF 转为 LF，避免解释器把行尾回车当成语法的一部分。 */
+    private String getExecutionScriptContent(AutoexecScriptVersionVo version) {
+        String script = autoexecCombopService.getScriptVersionContent(version);
+        ScriptParser parser = ScriptParser.getScriptParser(version.getParser());
+        if (parser == ScriptParser.BASH || parser == ScriptParser.SH
+                || parser == ScriptParser.KSH || parser == ScriptParser.CSH) {
+            return script.replace("\r\n", "\n");
+        }
+        return script;
     }
 }
