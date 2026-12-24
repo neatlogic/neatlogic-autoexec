@@ -77,40 +77,60 @@ public class AutoexecScript2CombopPhaseOperationDependencyHandler extends Defaul
             if (phaseConfigVo == null) {
                 return null;
             }
-            List<AutoexecCombopPhaseOperationVo> phaseOperationList = phaseConfigVo.getPhaseOperationList();
-            if (CollectionUtils.isEmpty(phaseOperationList)) {
+            Long id = Long.valueOf(dependencyVo.getTo());
+            AutoexecCombopPhaseOperationVo phaseOperationVo = findOperationById(phaseConfigVo.getPhaseOperationList(), id);
+            if (phaseOperationVo == null || !CombopOperationType.SCRIPT.getValue().equals(phaseOperationVo.getOperationType())) {
                 return null;
             }
-            Long id = Long.valueOf(dependencyVo.getTo());
-            for (AutoexecCombopPhaseOperationVo phaseOperationVo : phaseOperationList) {
-                if (phaseOperationVo == null) {
-                    continue;
-                }
-                if (!Objects.equals(phaseOperationVo.getId(), id)) {
-                    continue;
-                }
-                if (!Objects.equals(phaseOperationVo.getOperationType(), CombopOperationType.SCRIPT.getValue())) {
-                    return null;
-                }
-                if (!Objects.equals(phaseOperationVo.getOperationId().toString(), dependencyVo.getFrom())) {
-                    return null;
-                }
-                AutoexecCombopVo autoexecCombopVo = autoexecCombopMapper.getAutoexecCombopById(autoexecCombopVersionVo.getCombopId());
-                if (autoexecCombopVo == null) {
-                    return null;
-                }
-                String operationName = phaseOperationVo.getOperationName();
-                String phaseName = combopPhaseVo.getName();
-                String combopName = autoexecCombopVo.getName();
-                JSONObject dependencyInfoConfig = new JSONObject();
-                dependencyInfoConfig.put("combopId", autoexecCombopVo.getId());
-                dependencyInfoConfig.put("versionId", autoexecCombopVersionVo.getId());
-                List<String> pathList = new ArrayList<>();
-                pathList.add($.t("nmar.dependency.combopprefix") + combopName + ")");
-                pathList.add($.t("nmar.dependency.versionprefix") + autoexecCombopVersionVo.getVersion() + "(" + autoexecCombopVersionVo.getName() + ")");
-                pathList.add($.t("nmar.dependency.phaseprefix") + phaseName + ")");
-                String urlFormat = "/" + TenantContext.get().getTenantUuid() + "/autoexec.html#/action-detail?id=${DATA.combopId}&versionId=${DATA.versionId}";
-                return new DependencyInfoVo(id, dependencyInfoConfig, operationName, pathList, urlFormat, this.getGroupName());
+            Long scriptId = phaseOperationVo.getOperationId();
+            if (scriptId == null || !scriptId.toString().equals(dependencyVo.getFrom())) {
+                return null;
+            }
+            AutoexecCombopVo autoexecCombopVo = autoexecCombopMapper.getAutoexecCombopById(autoexecCombopVersionVo.getCombopId());
+            if (autoexecCombopVo == null) {
+                return null;
+            }
+            String operationName = phaseOperationVo.getOperationName();
+            String phaseName = combopPhaseVo.getName();
+            String combopName = autoexecCombopVo.getName();
+            JSONObject dependencyInfoConfig = new JSONObject();
+            dependencyInfoConfig.put("combopId", autoexecCombopVo.getId());
+            dependencyInfoConfig.put("versionId", autoexecCombopVersionVo.getId());
+            List<String> pathList = new ArrayList<>();
+            pathList.add($.t("nmar.dependency.combopprefix") + combopName + ")");
+            pathList.add($.t("nmar.dependency.versionprefix") + autoexecCombopVersionVo.getVersion() + "(" + autoexecCombopVersionVo.getName() + ")");
+            pathList.add($.t("nmar.dependency.phaseprefix") + phaseName + ")");
+            String urlFormat = "/" + TenantContext.get().getTenantUuid() + "/autoexec.html#/action-detail?id=${DATA.combopId}&versionId=${DATA.versionId}";
+            return new DependencyInfoVo(id, dependencyInfoConfig, operationName, pathList, urlFormat, this.getGroupName());
+        }
+        return null;
+    }
+
+    // 与保存依赖时的遍历范围一致，按节点 ID 区分同一脚本在阶段中的多次引用。
+    private AutoexecCombopPhaseOperationVo findOperationById(List<AutoexecCombopPhaseOperationVo> operations, Long id) {
+        if (CollectionUtils.isEmpty(operations)) {
+            return null;
+        }
+        for (AutoexecCombopPhaseOperationVo operation : operations) {
+            if (operation == null) {
+                continue;
+            }
+            if (Objects.equals(operation.getId(), id)) {
+                return operation;
+            }
+            AutoexecCombopPhaseOperationConfigVo config = operation.getConfig();
+            if (config == null) {
+                continue;
+            }
+            AutoexecCombopPhaseOperationVo match = findOperationById(config.getIfList(), id);
+            if (match == null) {
+                match = findOperationById(config.getElseList(), id);
+            }
+            if (match == null) {
+                match = findOperationById(config.getOperations(), id);
+            }
+            if (match != null) {
+                return match;
             }
         }
         return null;
