@@ -294,8 +294,6 @@ public class ScriptOperateManager {
                     generateToCombop.setDisabled(1);
                     generateToCombop.setDisabledReason($.t("nmar.operate.noactivescriptversion"));
                 } else if (isLibScriptIdList.contains(id)) {
-                    test.setDisabled(1);
-                    test.setDisabledReason($.t("nmar.operate.librarycannottest"));
                     generateToCombop.setDisabled(1);
                     generateToCombop.setDisabledReason($.t("nmar.operate.librarycannotpublish"));
                 }
@@ -303,11 +301,15 @@ public class ScriptOperateManager {
                 generateToCombop.setDisabled(1);
                 generateToCombop.setDisabledReason($.t("nmar.operate.permissiondenied"));
             }
+            // 测试权限与组合工具的发布权限、发布状态无关，库文件始终禁止测试。
             if (!hasModifyAuth) {
                 test.setDisabled(1);
                 test.setDisabledReason($.t("nmar.operate.permissiondenied"));
                 copy.setDisabled(1);
                 copy.setDisabledReason($.t("nmar.operate.permissiondenied"));
+            } else if (isLibScriptIdList.contains(id)) {
+                test.setDisabled(1);
+                test.setDisabledReason($.t("nmar.operate.librarycannottest"));
             }
             if (!hasSearchAuth) {
                 export.setDisabled(1);
