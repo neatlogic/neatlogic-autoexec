@@ -143,6 +143,7 @@ public class CreateAutoexecJobFromOperationApi extends PrivateApiComponentBase {
             if (scriptVo == null) {
                 throw new AutoexecScriptNotFoundException(scriptVersionVo.getScriptId());
             }
+            // 库文件不能单独测试，直接调用创建接口时也需拦截。
             if (Objects.equals(scriptVo.getIsLib(), 1)) {
                 throw new ApiRuntimeException("nmar.operate.librarycannottest");
             }

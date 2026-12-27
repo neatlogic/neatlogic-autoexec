@@ -2,15 +2,17 @@ package neatlogic.module.autoexec.api.job.action;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import neatlogic.framework.asynchronization.threadlocal.TenantContext;
 import neatlogic.framework.asynchronization.threadlocal.UserContext;
+import neatlogic.framework.auth.core.AuthAction;
 import neatlogic.framework.auth.core.AuthActionChecker;
+import neatlogic.framework.autoexec.auth.AUTOEXEC_SCRIPT_MODIFY;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecJobMapper;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecScriptMapper;
 import neatlogic.framework.autoexec.dao.mapper.AutoexecToolMapper;
 import neatlogic.framework.autoexec.dto.AutoexecToolVo;
 import neatlogic.framework.autoexec.dto.script.AutoexecScriptVersionVo;
 import neatlogic.framework.autoexec.dto.script.AutoexecScriptVo;
-import neatlogic.framework.autoexec.exception.AutoexecOperationHasNoModifyAuthException;
 import neatlogic.framework.cmdb.crossover.IResourceCenterResourceCrossoverService;
 import neatlogic.framework.cmdb.dto.resourcecenter.ResourceVo;
 import neatlogic.framework.cmdb.dto.tag.TagVo;
@@ -20,6 +22,9 @@ import neatlogic.framework.dao.mapper.UserMapper;
 import neatlogic.framework.dto.UserAuthVo;
 import neatlogic.framework.exception.core.ApiRuntimeException;
 import neatlogic.framework.exception.type.ParamIrregularException;
+import neatlogic.framework.exception.type.PermissionDeniedException;
+import neatlogic.framework.restful.dto.ApiVo;
+import neatlogic.framework.util.$;
 import neatlogic.module.autoexec.service.AutoexecJobService;
 import org.junit.After;
 import org.junit.Before;
@@ -37,6 +42,7 @@ import static org.junit.Assert.*;
 public class CreateAutoexecJobFromOperationApiTest {
     private final CreateAutoexecJobFromOperationApi api = new CreateAutoexecJobFromOperationApi();
     private final AutoexecToolVo tool = new AutoexecToolVo();
+    private final AutoexecScriptVo script = new AutoexecScriptVo();
     private final UserContext previousUser = UserContext.get();
     private UserMapper previousMapper;
     private Map<Class<? extends ICrossoverService>, ICrossoverService> registry;
@@ -79,7 +85,6 @@ public class CreateAutoexecJobFromOperationApiTest {
         tool.setName("test_tool");
         tool.setExecMode("target");
         api.toolMapper = stub(AutoexecToolMapper.class, (proxy, method, args) -> tool);
-        AutoexecScriptVo script = new AutoexecScriptVo();
         script.setId(20L);
         script.setName("test_script");
         script.setExecMode("runner_target");
@@ -121,13 +126,38 @@ public class CreateAutoexecJobFromOperationApiTest {
         }
     }
 
-    /** 只有基础权限时，两种入口均应在读取历史作业之前拒绝。 */
+    /** 通过框架入口验证注解鉴权，直接调用 myDoService 不会触发权限校验。 */
     @Test
     public void requiresModifyPermission() {
+        // 多个权限注解满足其一即可访问，避免追加基础权限放宽限制。
+        AuthAction[] actions = CreateAutoexecJobFromOperationApi.class.getAnnotationsByType(AuthAction.class);
+        assertEquals(1, actions.length);
+        assertEquals(AUTOEXEC_SCRIPT_MODIFY.class, actions[0].action());
         auth = "AUTOEXEC_BASE";
-        for (String type : List.of("script", "tool")) {
-            assertThrows(AutoexecOperationHasNoModifyAuthException.class, () -> create(type, "{selectNodeList:[{id:1}]}"));
+        ApiVo apiVo = new ApiVo();
+        apiVo.setToken(api.getToken());
+        apiVo.setModuleId("autoexec");
+        apiVo.setIsActive(1);
+        apiVo.setNeedAudit(0);
+        TenantContext previousTenant = TenantContext.get();
+        TenantContext.init("test");
+        try {
+            for (String type : List.of("script", "tool")) {
+                JSONObject request = request(type, "{selectNodeList:[{id:1}]}");
+                assertThrows(PermissionDeniedException.class, () -> api.doService(apiVo, request, null));
+            }
+        } finally {
+            TenantContext.init(previousTenant);
         }
+        assertFalse(checkedHistory);
+    }
+
+    /** 即使选择了有效测试节点，库文件也不能创建作业或触碰历史记录。 */
+    @Test
+    public void rejectsLibraryBeforeHistory() {
+        script.setIsLib(1);
+        ApiRuntimeException error = assertThrows(ApiRuntimeException.class, () -> create("script", "{selectNodeList:[{id:1}]}"));
+        assertEquals($.t("nmar.operate.librarycannottest"), error.getMessage());
         assertFalse(checkedHistory);
     }
 
@@ -173,10 +203,15 @@ public class CreateAutoexecJobFromOperationApiTest {
     }
 
     /** 故意传入 runner，验证请求无法覆盖实际执行方式。 */
-    private void create(String type, String nodes) throws Exception {
+    private JSONObject request(String type, String nodes) {
         JSONObject request = JSON.parseObject("{operationId:10,execMode:'runner',param:{},executeConfig:{executeNodeConfig:" + nodes + "}}");
         request.put("type", type);
-        api.myDoService(request);
+        return request;
+    }
+
+    /** 已授权后的业务校验直接调用接口实现，避免触发框架的重复提交限制。 */
+    private void create(String type, String nodes) throws Exception {
+        api.myDoService(request(type, nodes));
     }
 
     /** 为接口依赖创建轻量替身。 */
