@@ -854,7 +854,9 @@
             "type": "Type"
           }
         }
-      }
+      },
+      "invalidtestnode": "Cannot create the test job. Target node {0} does not exist or lacks the test tag.",
+      "onlyselectnode": "Test jobs only accept targets selected through selectNodeList."
     },
     "deleteautoexecjobapi": {
       "getname": "Delete Job"

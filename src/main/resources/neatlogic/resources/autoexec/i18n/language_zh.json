@@ -854,7 +854,9 @@
             "type": "类型 script|tool   自定义工具库|工具库"
           }
         }
-      }
+      },
+      "invalidtestnode": "目标节点（ID {0}）不存在或未设置 test 标签，无法创建测试作业。",
+      "onlyselectnode": "测试作业只允许通过 selectNodeList 选择目标节点。"
     },
     "deleteautoexecjobapi": {
       "getname": "删除作业"
