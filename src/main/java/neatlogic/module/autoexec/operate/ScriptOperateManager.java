@@ -296,8 +296,6 @@ public class ScriptOperateManager {
                     generateToCombop.setDisabled(1);
                     generateToCombop.setDisabledReason("当前自定义工具未有激活版本，无法发布为组合工具");
                 } else if (isLibScriptIdList.contains(id)) {
-                    test.setDisabled(1);
-                    test.setDisabledReason("当前自定义工具是库文件，不能测试");
                     generateToCombop.setDisabled(1);
                     generateToCombop.setDisabledReason("当前自定义工具是库文件，无法发布为组合工具");
                 }
@@ -305,11 +303,15 @@ public class ScriptOperateManager {
                 generateToCombop.setDisabled(1);
                 generateToCombop.setDisabledReason("无权限，请联系管理员");
             }
+            // 测试权限与组合工具的发布权限、发布状态无关，库文件始终禁止测试。
             if (!hasModifyAuth) {
                 test.setDisabled(1);
                 test.setDisabledReason("无权限，请联系管理员");
                 copy.setDisabled(1);
                 copy.setDisabledReason("无权限，请联系管理员");
+            } else if (isLibScriptIdList.contains(id)) {
+                test.setDisabled(1);
+                test.setDisabledReason("当前自定义工具是库文件，不能测试");
             }
             if (!hasSearchAuth) {
                 export.setDisabled(1);
