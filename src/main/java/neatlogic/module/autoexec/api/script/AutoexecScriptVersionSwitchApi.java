@@ -85,10 +85,10 @@ public class AutoexecScriptVersionSwitchApi extends PrivateApiComponentBase {
         AutoexecScriptVersionVo activeVersion = autoexecScriptMapper.getActiveVersionByScriptId(version.getScriptId());
         updateVo.setId(activeVersion.getId());
         updateVo.setIsActive(0);
-        autoexecScriptMapper.updateScriptVersion(updateVo);
+        autoexecScriptMapper.updateScriptVersionIsActive(updateVo);
         updateVo.setId(version.getId());
         updateVo.setIsActive(1);
-        autoexecScriptMapper.updateScriptVersion(updateVo);
+        autoexecScriptMapper.updateScriptVersionIsActive(updateVo);
 
         JSONObject auditContent = new JSONObject();
         auditContent.put("oldVersion", activeVersion.getVersion());
