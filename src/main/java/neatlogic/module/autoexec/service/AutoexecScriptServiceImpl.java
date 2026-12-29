@@ -901,7 +901,7 @@ public class AutoexecScriptServiceImpl implements AutoexecScriptService {
             AutoexecScriptVersionVo activeVersion = autoexecScriptMapper.getActiveVersionByScriptId(version.getScriptId());
             if (activeVersion != null) {
                 activeVersion.setIsActive(0);
-                autoexecScriptMapper.updateScriptVersion(activeVersion);
+                autoexecScriptMapper.updateScriptVersionIsActive(activeVersion);
             }
         } else {
             updateVo.setStatus(ScriptVersionStatus.REJECTED.getValue());
