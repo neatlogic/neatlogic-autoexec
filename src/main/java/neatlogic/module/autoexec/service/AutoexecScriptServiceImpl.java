@@ -760,7 +760,7 @@ public class AutoexecScriptServiceImpl implements AutoexecScriptService {
         }
     }
 
-    /** Validate base fields and preserve existing no-op update behavior before using the shared write guard. */
+    /** 操作类型属于工具基本信息，单独改变分类也需要更新主表。 */
     @Override
     public void saveScript(AutoexecScriptVo scriptVo) {
         validateScriptBaseInfo(scriptVo);
@@ -769,7 +769,8 @@ public class AutoexecScriptServiceImpl implements AutoexecScriptService {
             scriptVo.setFcu(UserContext.get().getUserUuid());
             persistScriptBaseInfo(scriptVo, true);
         } else {
-            if (Objects.equals(oldScriptVo.getName(), scriptVo.getName())) {
+            if (Objects.equals(oldScriptVo.getToolActionType(), scriptVo.getToolActionType())
+                    && Objects.equals(oldScriptVo.getName(), scriptVo.getName())) {
                 if (Objects.equals(oldScriptVo.getTypeId(), scriptVo.getTypeId())) {
                     if (Objects.equals(oldScriptVo.getCatalogId(), scriptVo.getCatalogId())) {
                         if (Objects.equals(oldScriptVo.getExecMode(), scriptVo.getExecMode())) {

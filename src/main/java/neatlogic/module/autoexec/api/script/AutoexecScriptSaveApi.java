@@ -80,6 +80,7 @@ public class AutoexecScriptSaveApi extends PrivateApiComponentBase {
             @Param(name = "execMode", type = ApiParamType.ENUM, rule = "runner,target,runner_target,sqlfile,native,null", desc = "term.autoexec.execmode"),
             @Param(name = "typeId", type = ApiParamType.LONG, desc = "term.autoexec.typeid", isRequired = true),
             @Param(name = "catalogId", type = ApiParamType.LONG, desc = "term.autoexec.catalogid", isRequired = true),
+            @Param(name = "actionType", type = ApiParamType.STRING, desc = "autoexec.actiontype"),
             @Param(name = "riskId", type = ApiParamType.LONG, desc = "term.autoexec.riskid"),
             @Param(name = "isLib", type = ApiParamType.INTEGER, desc = "term.autoexec.islib", isRequired = true, help = "nmaa.autoexecscriptsaveapi.input.param.help.islib"),
             @Param(name = "userLib", type = ApiParamType.JSONARRAY, desc = "term.autoexec.userlib"),
@@ -118,6 +119,8 @@ public class AutoexecScriptSaveApi extends PrivateApiComponentBase {
         }
         JSONObject result = new JSONObject();
         AutoexecScriptVo scriptVo = JSON.toJavaObject(jsonObj, AutoexecScriptVo.class);
+        // 创建时保存分类，版本编辑只使用数据库中的工具基本信息。
+        if (oldScriptVo == null) scriptVo.setToolActionType(jsonObj.getString("actionType"));
         String parser = jsonObj.getString("parser");
         Long packageFileId = jsonObj.getLong("packageFileId");
         if (StringUtils.equals(parser, ScriptParser.PACKAGE.getValue()) && packageFileId == null) {

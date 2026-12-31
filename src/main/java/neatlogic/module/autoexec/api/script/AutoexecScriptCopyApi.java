@@ -71,6 +71,7 @@ public class AutoexecScriptCopyApi extends PrivateApiComponentBase {
             @Param(name = "execMode", type = ApiParamType.ENUM, rule = "runner,target,runner_target,sqlfile,native", desc = "term.autoexec.execmode"),
             @Param(name = "typeId", type = ApiParamType.LONG, desc = "term.autoexec.typeid", isRequired = true),
             @Param(name = "catalogId", type = ApiParamType.LONG, desc = "term.autoexec.catalogid", isRequired = true),
+            @Param(name = "actionType", type = ApiParamType.STRING, desc = "autoexec.actiontype"),
             @Param(name = "riskId", type = ApiParamType.LONG, desc = "term.autoexec.riskid"),
             @Param(name = "isLib", type = ApiParamType.INTEGER, desc = "nmaa.common.input.param.desc.islib", isRequired = true),
             @Param(name = "customTemplateId", type = ApiParamType.LONG, desc = "term.autoexec.customtemplateid"),
@@ -80,7 +81,7 @@ public class AutoexecScriptCopyApi extends PrivateApiComponentBase {
             @Param(type = ApiParamType.LONG, desc = "nmaa.autoexecscriptcopyapi.output.param.desc.return"),
     })
     @Description(desc = "nmaa.autoexecscriptcopyapi.getname")
-    /** Copy into the requested catalog, rejecting name conflicts in that catalog. */
+    /** 复制工具及其基本信息，未指定分类时继承源工具的分类。 */
     @Override
     public Object myDoService(JSONObject jsonObj) throws Exception {
         AutoexecScriptVo targetScript = jsonObj.toJavaObject(AutoexecScriptVo.class);
@@ -88,6 +89,8 @@ public class AutoexecScriptCopyApi extends PrivateApiComponentBase {
         if (sourceScript == null) {
             throw new AutoexecScriptNotFoundException(targetScript.getId());
         }
+        targetScript.setToolActionType(jsonObj.containsKey("actionType")
+                ? jsonObj.getString("actionType") : sourceScript.getToolActionType());
         targetScript.setId(null);
         targetScript.setFcu(UserContext.get().getUserUuid());
         autoexecScriptService.validateScriptBaseInfo(targetScript);

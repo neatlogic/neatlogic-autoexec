@@ -92,6 +92,7 @@ public class RegisterAutoexecToolApi extends PrivateApiComponentBase {
 
     @Input({
             @Param(name = "opName", type = ApiParamType.REGEX, rule = RegexUtils.NAME_WITH_SLASH, maxLength = 50, isRequired = true, desc = "common.name"),
+            @Param(name = "actionType", type = ApiParamType.STRING, desc = "autoexec.actiontype"),
             @Param(name = "opType", type = ApiParamType.ENUM, rule = "runner,target,runner_target,sqlfile,native", isRequired = true, desc = "term.autoexec.execmode"),
             @Param(name = "typeName", type = ApiParamType.REGEX, rule = RegexUtils.NAME, maxLength = 50, isRequired = true, desc = "common.typename"),
             @Param(name = "riskName", type = ApiParamType.REGEX, rule = RegexUtils.NAME, maxLength = 50, isRequired = true, desc = "term.autoexec.riskname"),

@@ -358,7 +358,9 @@ public class AutoexecScriptImportPublicApi extends PrivateBinaryStreamApiCompone
         if (!Objects.equals(newScriptVo.getTypeName(), oldScriptVo.getTypeName())) {
             return true;
         }
-        if (!Objects.equals(newScriptVo.getExecMode(), oldScriptVo.getExecMode())) {
+        // 分类变化只更新工具基本信息，不产生新版本。
+        if (!Objects.equals(newScriptVo.getToolActionType(), oldScriptVo.getToolActionType())
+                || !Objects.equals(newScriptVo.getExecMode(), oldScriptVo.getExecMode())) {
             return true;
         }
         if (!Objects.equals(newScriptVo.getIsLib(), oldScriptVo.getIsLib())) {

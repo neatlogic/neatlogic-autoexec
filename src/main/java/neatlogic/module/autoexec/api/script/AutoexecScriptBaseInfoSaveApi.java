@@ -61,6 +61,7 @@ public class AutoexecScriptBaseInfoSaveApi extends PrivateApiComponentBase {
             @Param(name = "execMode", type = ApiParamType.ENUM, rule = "runner,target,runner_target,sqlfile,native", desc = "term.autoexec.execmode"),
             @Param(name = "typeId", type = ApiParamType.LONG, desc = "term.autoexec.typeid", isRequired = true),
             @Param(name = "catalogId", type = ApiParamType.LONG, desc = "term.autoexec.catalogid", isRequired = true),
+            @Param(name = "actionType", type = ApiParamType.STRING, desc = "autoexec.actiontype"),
             @Param(name = "riskId", type = ApiParamType.LONG, desc = "term.autoexec.riskid"),
             @Param(name = "isLib", type = ApiParamType.INTEGER, desc = "nmaa.common.input.param.desc.islib", isRequired = true),
             @Param(name = "customTemplateId", type = ApiParamType.LONG, desc = "term.autoexec.customtemplateid"),
@@ -70,13 +71,14 @@ public class AutoexecScriptBaseInfoSaveApi extends PrivateApiComponentBase {
     @Output({
     })
     @Description(desc = "nmaa.autoexecscriptbaseinfosaveapi.getname")
-    /** Save base information through the shared directory/name uniqueness guard. */
+    /** 按工具主表保存操作类型，未声明的旧请求按操作类处理。 */
     @Override
     public Object myDoService(JSONObject jsonObj) throws Exception {
         AutoexecScriptVo scriptVo = JSON.toJavaObject(jsonObj, AutoexecScriptVo.class);
         if (autoexecScriptMapper.checkScriptIsExistsById(scriptVo.getId()) == 0) {
             throw new AutoexecScriptNotFoundException(scriptVo.getId());
         }
+        scriptVo.setToolActionType(jsonObj.getString("actionType"));
         autoexecScriptService.validateScriptBaseInfo(scriptVo);
         autoexecScriptService.persistScriptBaseInfo(scriptVo, false);
         return null;
